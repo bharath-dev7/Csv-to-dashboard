@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CSV → Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<style>
+  :root{
+    --ink:#0B1220;
+    --panel:#111B2E;
+    --panel-line:#1E2C46;
+    --amber:#E8A33D;
+    --amber-dim:#7A5A24;
+    --text:#E7EAF0;
+    --muted:#7C889E;
+    --good:#4FAE7C;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:var(--ink);
+    color:var(--text);
+    font-family:'Space Grotesk',sans-serif;
+    min-height:100vh;
+  }
+  .mono{font-family:'JetBrains Mono',monospace;}
+  header{
+    padding:28px 20px 18px;
+    border-bottom:1px solid var(--panel-line);
+  }
+  header .eyebrow{
+    font-family:'JetBrains Mono',monospace;
+    color:var(--amber);
+    font-size:12px;
+    letter-spacing:.14em;
+    text-transform:uppercase;
+  }
+  header h1{
+    margin:6px 0 4px;
+    font-size:clamp(24px,5vw,34px);
+    font-weight:700;
+  }
+  header p{
+    margin:0;
+    color:var(--muted);
+    font-size:14px;
+    max-width:520px;
+  }
+  main{padding:20px; max-width:960px; margin:0 auto;}
+
+  #dropzone{
+    border:1px dashed var(--panel-line);
+    background:var(--panel);
+    border-radius:10px;
+    padding:28px 16px;
+    text-align:center;
+    cursor:pointer;
+    transition:border-color .15s ease, background .15s ease;
+  }
+  #dropzone.drag{
+    border-color:var(--amber);
+    background:#141F35;
+  }
+  #dropzone strong{color:var(--text);}
+  #dropzone span{
+    display:block;
+    color:var(--muted);
+    font-size:13px;
+    margin-top:6px;
+  }
+  #fileInput{display:none;}
+
+  #readout{
+    display:none;
+    margin-top:16px;
+    font-family:'JetBrains Mono',monospace;
+    font-size:12px;
+    color:var(--good);
+    background:var(--panel);
+    border:1px solid var(--panel-line);
+    border-radius:8px;
+    padding:12px 14px;
+    white-space:pre-wrap;
+    line-height:1.6;
+  }
+
+  #dashboard{display:none; margin-top:24px;}
+
+  .grid{
+    display:grid;
+    grid-template-columns:1fr;
+    gap:16px;
+  }
+  @media(min-width:720px){
+    .grid{grid-template-columns:1fr 1fr;}
+    .grid .full{grid-column:1/-1;}
+  }
+
+  .card{
+    background:var(--panel);
+    border:1px solid var(--panel-line);
+    border-radius:10px;
+    padding:16px;
+  }
+  .card h3{
+    margin:0 0 12px;
+    font-size:13px;
+    letter-spacing:.06em;
+    text-transform:uppercase;
+    color:var(--muted);
+    font-weight:500;
+  }
+  .card canvas{max-height:260px;}
+
+  table{
+    width:100%;
+    border-collapse:collapse;
+    font-family:'JetBrains Mono',monospace;
+    font-size:12px;
+  }
+  th,td{
+    text-align:left;
+    padding:8px 10px;
+    border-bottom:1px solid var(--panel-line);
+  }
+  th{color:var(--amber); font-weight:500;}
+  td{color:var(--text);}
+
+  .stat-row{display:flex; gap:12px; flex-wrap:wrap; margin-top:2px;}
+  .stat{
+    flex:1 1 120px;
+    background:#0E1729;
+    border:1px solid var(--panel-line);
+    border-radius:8px;
+    padding:10px 12px;
+  }
+  .stat .num{
+    font-family:'JetBrains Mono',monospace;
+    color:var(--amber);
+    font-size:20px;
+    font-weight:700;
+  }
+  .stat .label{color:var(--muted); font-size:11px; text-transform:uppercase; letter-spacing:.05em;}
+
+  footer{
+    text-align:center;
+    color:var(--muted);
+    font-size:12px;
+    padding:24px 16px 40px;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="eyebrow">Raw data → visual signal</div>
+  <h1>CSV → Dashboard</h1>
+  <p>Drop a CSV in. It reads the columns, finds what's numeric and what's categorical, and builds the charts for you — no setup.</p>
+</header>
+
+<main>
+  <div id="dropzone">
+    <strong>Tap to choose a CSV file</strong>
+    <span>or drag one in from your files</span>
+    <input type="file" id="fileInput" accept=".csv">
+  </div>
+
+  <div id="readout" class="mono"></div>
+
+  <div id="dashboard">
+    <div class="stat-row" id="statRow"></div>
+    <div class="grid" style="margin-top:16px;">
+      <div class="card">
+        <h3 id="barTitle">Category breakdown</h3>
+        <canvas id="barChart"></canvas>
+      </div>
+      <div class="card">
+        <h3 id="pieTitle">Distribution</h3>
+        <canvas id="pieChart"></canvas>
+      </div>
+      <div class="card full">
+        <h3 id="lineTitle">Trend</h3>
+        <canvas id="lineChart"></canvas>
+      </div>
+      <div class="card full">
+        <h3>Column summary</h3>
+        <table id="summaryTable"></table>
+      </div>
+    </div>
+  </div>
+</main>
+
+<footer>CSV → Dashboard — runs entirely in your browser. No data leaves your device.</footer>
+
+<script>
+const dropzone = document.getElementById('dropzone');
+const fileInput = document.getElementById('fileInput');
+const readout = document.getElementById('readout');
+const dashboard = document.getElementById('dashboard');
+let charts = [];
+
+dropzone.addEventListener('click', () => fileInput.click());
+dropzone.addEventListener('dragover', e => { e.preventDefault(); dropzone.classList.add('drag'); });
+dropzone.addEventListener('dragleave', () => dropzone.classList.remove('drag'));
+dropzone.addEventListener('drop', e => {
+  e.preventDefault();
+  dropzone.classList.remove('drag');
+  if (e.dataTransfer.files.length) handleFile(e.dataTransfer.files[0]);
+});
+fileInput.addEventListener('change', e => {
+  if (e.target.files.length) handleFile(e.target.files[0]);
+});
+
+function handleFile(file){
+  Papa.parse(file, {
+    header: true,
+    dynamicTyping: true,
+    skipEmptyLines: true,
+    complete: results => buildDashboard(results.data, results.meta.fields, file.name)
+  });
+}
+
+function isNumericCol(rows, col){
+  let count = 0, total = 0;
+  for (const r of rows){
+    if (r[col] === null || r[col] === undefined || r[col] === '') continue;
+    total++;
+    if (typeof r[col] === 'number' && !isNaN(r[col])) count++;
+  }
+  return total > 0 && count / total > 0.8;
+}
+
+function buildDashboard(rows, fields, filename){
+  rows = rows.filter(r => fields.some(f => r[f] !== null && r[f] !== undefined && r[f] !== ''));
+  const numericCols = fields.filter(f => isNumericCol(rows, f));
+  const categoricalCols = fields.filter(f => !numericCols.includes(f));
+
+  readout.style.display = 'block';
+  readout.textContent =
+`> loaded ${filename}
+> rows: ${rows.length}   columns: ${fields.length}
+> numeric: ${numericCols.join(', ') || 'none'}
+> categorical: ${categoricalCols.join(', ') || 'none'}`;
+
+  dashboard.style.display = 'block';
+  charts.forEach(c => c.destroy());
+  charts = [];
+
+  // Stat cards
+  const statRow = document.getElementById('statRow');
+  statRow.innerHTML = '';
+  addStat(statRow, rows.length, 'Rows');
+  addStat(statRow, fields.length, 'Columns');
+  addStat(statRow, numericCols.length, 'Numeric fields');
+  addStat(statRow, categoricalCols.length, 'Categorical fields');
+
+  const palette = ['#E8A33D','#4FAE7C','#5B8DEF','#C96AE8','#E86A6A','#6AD4E8'];
+
+  // Bar chart: first categorical vs first numeric (avg per category)
+  const catCol = categoricalCols[0];
+  const numCol = numericCols[0];
+  if (catCol && numCol){
+    const groups = {};
+    rows.forEach(r => {
+      const key = r[catCol] ?? 'Unknown';
+      if (!groups[key]) groups[key] = [];
+      if (typeof r[numCol] === 'number') groups[key].push(r[numCol]);
+    });
+    const labels = Object.keys(groups).slice(0, 12);
+    const data = labels.map(k => {
+      const arr = groups[k];
+      return arr.length ? arr.reduce((a,b)=>a+b,0)/arr.length : 0;
+    });
+    document.getElementById('barTitle').textContent = `Avg ${numCol} by ${catCol}`;
+    charts.push(new Chart(document.getElementById('barChart'), {
+      type: 'bar',
+      data: { labels, datasets: [{ label: `Avg ${numCol}`, data, backgroundColor: '#E8A33D' }] },
+      options: baseOptions()
+    }));
+  } else {
+    document.getElementById('barTitle').textContent = 'Category breakdown (no categorical column found)';
+  }
+
+  // Pie chart: distribution of first categorical column
+  if (catCol){
+    const counts = {};
+    rows.forEach(r => {
+      const key = r[catCol] ?? 'Unknown';
+      counts[key] = (counts[key] || 0) + 1;
+    });
+    const labels = Object.keys(counts).slice(0, 8);
+    const data = labels.map(k => counts[k]);
+    document.getElementById('pieTitle').textContent = `${catCol} distribution`;
+    charts.push(new Chart(document.getElementById('pieChart'), {
+      type: 'doughnut',
+      data: { labels, datasets: [{ data, backgroundColor: palette }] },
+      options: { responsive: true, plugins: { legend: { position: 'bottom', labels: { color: '#7C889E', font: { size: 11 } } } } }
+    }));
+  } else {
+    document.getElementById('pieTitle').textContent = 'Distribution (no categorical column found)';
+  }
+
+  // Line chart: first numeric column across row order
+  if (numCol){
+    const data = rows.map(r => typeof r[numCol] === 'number' ? r[numCol] : null);
+    document.getElementById('lineTitle').textContent = `${numCol} across rows`;
+    charts.push(new Chart(document.getElementById('lineChart'), {
+      type: 'line',
+      data: {
+        labels: rows.map((_, i) => i + 1),
+        datasets: [{ label: numCol, data, borderColor: '#5B8DEF', backgroundColor: 'rgba(91,141,239,0.15)', fill: true, tension: 0.25, pointRadius: 0 }]
+      },
+      options: baseOptions()
+    }));
+  } else {
+    document.getElementById('lineTitle').textContent = 'Trend (no numeric column found)';
+  }
+
+  // Summary table for numeric columns
+  const table = document.getElementById('summaryTable');
+  if (numericCols.length){
+    let html = '<tr><th>Column</th><th>Min</th><th>Max</th><th>Avg</th></tr>';
+    numericCols.forEach(col => {
+      const vals = rows.map(r => r[col]).filter(v => typeof v === 'number' && !isNaN(v));
+      const min = Math.min(...vals).toFixed(2);
+      const max = Math.max(...vals).toFixed(2);
+      const avg = (vals.reduce((a,b)=>a+b,0) / vals.length).toFixed(2);
+      html += `<tr><td>${col}</td><td>${min}</td><td>${max}</td><td>${avg}</td></tr>`;
+    });
+    table.innerHTML = html;
+  } else {
+    table.innerHTML = '<tr><td>No numeric columns detected.</td></tr>';
+  }
+}
+
+function addStat(container, value, label){
+  const div = document.createElement('div');
+  div.className = 'stat';
+  div.innerHTML = `<div class="num">${value}</div><div class="label">${label}</div>`;
+  container.appendChild(div);
+}
+
+function baseOptions(){
+  return {
+    responsive: true,
+    plugins: { legend: { display: false } },
+    scales: {
+      x: { ticks: { color: '#7C889E', font: { size: 10 } }, grid: { color: '#1E2C46' } },
+      y: { ticks: { color: '#7C889E', font: { size: 10 } }, grid: { color: '#1E2C46' } }
+    }
+  };
+}
+</script>
+</body>
+</html>
