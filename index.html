@@ -2,358 +2,237 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>CSV → Dashboard</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Event Horizon — Gravity Sandbox &amp; Game</title>
+<meta name="description" content="A real-physics gravity simulator game. Create planets, stars and black holes, slingshot them into orbit, trigger supernovae, and complete physics missions.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
-<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
-<style>
-  :root{
-    --ink:#0B1220;
-    --panel:#111B2E;
-    --panel-line:#1E2C46;
-    --amber:#E8A33D;
-    --amber-dim:#7A5A24;
-    --text:#E7EAF0;
-    --muted:#7C889E;
-    --good:#4FAE7C;
-  }
-  *{box-sizing:border-box;}
-  body{
-    margin:0;
-    background:var(--ink);
-    color:var(--text);
-    font-family:'Space Grotesk',sans-serif;
-    min-height:100vh;
-  }
-  .mono{font-family:'JetBrains Mono',monospace;}
-  header{
-    padding:28px 20px 18px;
-    border-bottom:1px solid var(--panel-line);
-  }
-  header .eyebrow{
-    font-family:'JetBrains Mono',monospace;
-    color:var(--amber);
-    font-size:12px;
-    letter-spacing:.14em;
-    text-transform:uppercase;
-  }
-  header h1{
-    margin:6px 0 4px;
-    font-size:clamp(24px,5vw,34px);
-    font-weight:700;
-  }
-  header p{
-    margin:0;
-    color:var(--muted);
-    font-size:14px;
-    max-width:520px;
-  }
-  main{padding:20px; max-width:960px; margin:0 auto;}
-
-  #dropzone{
-    border:1px dashed var(--panel-line);
-    background:var(--panel);
-    border-radius:10px;
-    padding:28px 16px;
-    text-align:center;
-    cursor:pointer;
-    transition:border-color .15s ease, background .15s ease;
-  }
-  #dropzone.drag{
-    border-color:var(--amber);
-    background:#141F35;
-  }
-  #dropzone strong{color:var(--text);}
-  #dropzone span{
-    display:block;
-    color:var(--muted);
-    font-size:13px;
-    margin-top:6px;
-  }
-  #fileInput{display:none;}
-
-  #readout{
-    display:none;
-    margin-top:16px;
-    font-family:'JetBrains Mono',monospace;
-    font-size:12px;
-    color:var(--good);
-    background:var(--panel);
-    border:1px solid var(--panel-line);
-    border-radius:8px;
-    padding:12px 14px;
-    white-space:pre-wrap;
-    line-height:1.6;
-  }
-
-  #dashboard{display:none; margin-top:24px;}
-
-  .grid{
-    display:grid;
-    grid-template-columns:1fr;
-    gap:16px;
-  }
-  @media(min-width:720px){
-    .grid{grid-template-columns:1fr 1fr;}
-    .grid .full{grid-column:1/-1;}
-  }
-
-  .card{
-    background:var(--panel);
-    border:1px solid var(--panel-line);
-    border-radius:10px;
-    padding:16px;
-  }
-  .card h3{
-    margin:0 0 12px;
-    font-size:13px;
-    letter-spacing:.06em;
-    text-transform:uppercase;
-    color:var(--muted);
-    font-weight:500;
-  }
-  .card canvas{max-height:260px;}
-
-  table{
-    width:100%;
-    border-collapse:collapse;
-    font-family:'JetBrains Mono',monospace;
-    font-size:12px;
-  }
-  th,td{
-    text-align:left;
-    padding:8px 10px;
-    border-bottom:1px solid var(--panel-line);
-  }
-  th{color:var(--amber); font-weight:500;}
-  td{color:var(--text);}
-
-  .stat-row{display:flex; gap:12px; flex-wrap:wrap; margin-top:2px;}
-  .stat{
-    flex:1 1 120px;
-    background:#0E1729;
-    border:1px solid var(--panel-line);
-    border-radius:8px;
-    padding:10px 12px;
-  }
-  .stat .num{
-    font-family:'JetBrains Mono',monospace;
-    color:var(--amber);
-    font-size:20px;
-    font-weight:700;
-  }
-  .stat .label{color:var(--muted); font-size:11px; text-transform:uppercase; letter-spacing:.05em;}
-
-  footer{
-    text-align:center;
-    color:var(--muted);
-    font-size:12px;
-    padding:24px 16px 40px;
-  }
-</style>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
 </head>
 <body>
 
-<header>
-  <div class="eyebrow">Raw data → visual signal</div>
-  <h1>CSV → Dashboard</h1>
-  <p>Drop a CSV in. It reads the columns, finds what's numeric and what's categorical, and builds the charts for you — no setup.</p>
-</header>
+<canvas id="game"></canvas>
 
-<main>
-  <div id="dropzone">
-    <strong>Tap to choose a CSV file</strong>
-    <span>or drag one in from your files</span>
-    <input type="file" id="fileInput" accept=".csv">
-  </div>
-
-  <div id="readout" class="mono"></div>
-
-  <div id="dashboard">
-    <div class="stat-row" id="statRow"></div>
-    <div class="grid" style="margin-top:16px;">
-      <div class="card">
-        <h3 id="barTitle">Category breakdown</h3>
-        <canvas id="barChart"></canvas>
-      </div>
-      <div class="card">
-        <h3 id="pieTitle">Distribution</h3>
-        <canvas id="pieChart"></canvas>
-      </div>
-      <div class="card full">
-        <h3 id="lineTitle">Trend</h3>
-        <canvas id="lineChart"></canvas>
-      </div>
-      <div class="card full">
-        <h3>Column summary</h3>
-        <table id="summaryTable"></table>
-      </div>
+<!-- ===== Header ===== -->
+<header id="topbar">
+  <div class="brand">
+    <svg class="brandIcon" viewBox="0 0 48 48" aria-hidden="true">
+      <circle cx="24" cy="24" r="7" fill="#ffb066"/>
+      <ellipse cx="24" cy="24" rx="20" ry="7.5" fill="none" stroke="#67e8f9" stroke-width="2" transform="rotate(-18 24 24)"/>
+      <circle cx="40" cy="16" r="3" fill="#67e8f9"/>
+    </svg>
+    <div class="brandText">
+      <h1>EVENT HORIZON</h1>
+      <span>gravity sandbox · physics game</span>
     </div>
   </div>
-</main>
 
-<footer>CSV → Dashboard — runs entirely in your browser. No data leaves your device.</footer>
+  <div class="modeTabs" role="tablist" aria-label="Game mode">
+    <button class="modeBtn active" data-mode="sandbox" title="Free-play sandbox">Sandbox</button>
+    <button class="modeBtn" data-mode="challenge" title="Physics missions with score">Challenge</button>
+  </div>
 
-<script>
-const dropzone = document.getElementById('dropzone');
-const fileInput = document.getElementById('fileInput');
-const readout = document.getElementById('readout');
-const dashboard = document.getElementById('dashboard');
-let charts = [];
+  <div class="headRight">
+    <div class="scoreChip" title="Your score"><span class="scoreStar">★</span><span id="scoreVal">0</span></div>
+    <button id="soundBtn" class="iconBtn" title="Toggle sound (M)" aria-label="Toggle sound">
+      <svg id="sndOn" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4V5z" fill="currentColor" stroke="none"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>
+      <svg id="sndOff" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none"><path d="M11 5 6 9H2v6h4l5 4V5z" fill="currentColor" stroke="none"/><path d="M16 9l6 6M22 9l-6 6"/></svg>
+    </button>
+    <button id="helpBtn" class="iconBtn helpBtn" title="Help &amp; controls (H)" aria-label="Help">?</button>
+  </div>
+</header>
 
-dropzone.addEventListener('click', () => fileInput.click());
-dropzone.addEventListener('dragover', e => { e.preventDefault(); dropzone.classList.add('drag'); });
-dropzone.addEventListener('dragleave', () => dropzone.classList.remove('drag'));
-dropzone.addEventListener('drop', e => {
-  e.preventDefault();
-  dropzone.classList.remove('drag');
-  if (e.dataTransfer.files.length) handleFile(e.dataTransfer.files[0]);
-});
-fileInput.addEventListener('change', e => {
-  if (e.target.files.length) handleFile(e.target.files[0]);
-});
+<!-- ===== Mission card (challenge mode) ===== -->
+<div id="missionCard" class="glass hidden" aria-live="polite">
+  <div class="missionTop">
+    <span id="missionLevel">LEVEL 1</span>
+    <h3 id="missionTitle">First Orbit</h3>
+    <span id="missionPts">+100</span>
+  </div>
+  <p id="missionDesc"></p>
+  <div class="bar"><div id="missionBar"></div></div>
+  <div class="missionFoot">
+    <span id="missionProg">0%</span>
+    <button id="missionNext" class="hidden">Next Mission →</button>
+  </div>
+</div>
 
-function handleFile(file){
-  Papa.parse(file, {
-    header: true,
-    dynamicTyping: true,
-    skipEmptyLines: true,
-    complete: results => buildDashboard(results.data, results.meta.fields, file.name)
-  });
-}
+<!-- ===== Toolbar ===== -->
+<nav id="toolbar" class="glass" aria-label="Tools">
+  <button class="tool active" data-tool="move" title="Move / grab &amp; throw bodies (V)">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M3 12h18"/><path d="M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3"/></svg><span>Move</span><kbd>V</kbd>
+  </button>
+  <button class="tool" data-tool="planet" title="Place a planet — drag to set velocity (1)">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="5.2"/><ellipse cx="12" cy="12" rx="10.2" ry="3.2" transform="rotate(-18 12 12)"/></svg><span>Planet</span><kbd>1</kbd>
+  </button>
+  <button class="tool" data-tool="star" title="Place a star (2)">
+    <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.4 7.6L22 12l-7.6 2.4L12 22l-2.4-7.6L2 12l7.6-2.4z"/></svg><span>Star</span><kbd>2</kbd>
+  </button>
+  <button class="tool" data-tool="blackhole" title="Place a black hole (3)">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="4.4" fill="#000"/><ellipse cx="12" cy="12" rx="10" ry="3.4" transform="rotate(-18 12 12)"/></svg><span>Black Hole</span><kbd>3</kbd>
+  </button>
+  <button class="tool" data-tool="debris" title="Debris — asteroids &amp; comets (4)">
+    <svg viewBox="0 0 24 24" fill="currentColor"><polygon points="4,15 8,6 15,4 20,9 19,17 11,20 5,19" opacity=".9"/></svg><span>Debris</span><kbd>4</kbd>
+  </button>
+  <button class="tool danger" data-tool="erase" title="Erase bodies (5)">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16.5 3.5 21 8l-8.6 8.6a2 2 0 0 1-1.4.6H7l-3.6-3.6a2 2 0 0 1 0-2.8z"/><path d="M7 21h13"/></svg><span>Erase</span><kbd>5</kbd>
+  </button>
+</nav>
 
-function isNumericCol(rows, col){
-  let count = 0, total = 0;
-  for (const r of rows){
-    if (r[col] === null || r[col] === undefined || r[col] === '') continue;
-    total++;
-    if (typeof r[col] === 'number' && !isNaN(r[col])) count++;
-  }
-  return total > 0 && count / total > 0.8;
-}
+<!-- ===== Side panel ===== -->
+<button id="labToggle" title="Toggle lab panel">Lab</button>
+<aside id="panel" class="glass">
+  <button id="panelClose" aria-label="Close panel">×</button>
 
-function buildDashboard(rows, fields, filename){
-  rows = rows.filter(r => fields.some(f => r[f] !== null && r[f] !== undefined && r[f] !== ''));
-  const numericCols = fields.filter(f => isNumericCol(rows, f));
-  const categoricalCols = fields.filter(f => !numericCols.includes(f));
+  <section>
+    <h4>Create</h4>
+    <div id="massRow">
+      <label for="massSlider"><span id="massLabel">Planet mass</span><b id="massVal">10</b></label>
+      <input type="range" id="massSlider" min="2" max="80" step="1" value="10">
+    </div>
+    <div id="starClassRow" class="hidden">
+      <div class="miniLabel">Star class</div>
+      <div class="chipRow">
+        <button class="starChip" data-star="red"><i style="background:#ff8a5c"></i>Red Dwarf</button>
+        <button class="starChip active" data-star="sun"><i style="background:#ffd76e"></i>Sun-like</button>
+        <button class="starChip" data-star="blue"><i style="background:#9fd0ff"></i>Blue Giant</button>
+        <button class="starChip" data-star="neutron"><i style="background:#7ee7ff"></i>Neutron</button>
+      </div>
+    </div>
+    <label class="switchRow">
+      <span class="switch"><input type="checkbox" id="autoOrbitToggle"><span class="track"></span></span>
+      <span>Auto-orbit <em>place into perfect circular orbit (or hold Shift)</em></span>
+    </label>
+    <label class="switchRow">
+      <span class="switch"><input type="checkbox" id="trailToggle" checked><span class="track"></span></span>
+      <span>Show trails</span>
+    </label>
+    <div id="trailLenRow">
+      <label for="trailLenSlider"><span>Trail length</span><b id="trailLenVal">90</b></label>
+      <input type="range" id="trailLenSlider" min="0" max="220" step="5" value="90">
+    </div>
+  </section>
 
-  readout.style.display = 'block';
-  readout.textContent =
-`> loaded ${filename}
-> rows: ${rows.length}   columns: ${fields.length}
-> numeric: ${numericCols.join(', ') || 'none'}
-> categorical: ${categoricalCols.join(', ') || 'none'}`;
+  <section>
+    <h4>Universes</h4>
+    <div id="scenarioGrid">
+      <button class="scnBtn" data-scn="solar">Solar System</button>
+      <button class="scnBtn" data-scn="bhSun">Sun &amp; the Void</button>
+      <button class="scnBtn" data-scn="binary">Binary Sunset</button>
+      <button class="scnBtn" data-scn="triple">Triple Chaos</button>
+      <button class="scnBtn" data-scn="accretion">Accretion Disk</button>
+      <button class="scnBtn" data-scn="galaxy">Galactic Collision</button>
+      <button class="scnBtn" data-scn="nebula">Nebula Birth</button>
+      <button class="scnBtn" data-scn="bang">Big Bang</button>
+    </div>
+  </section>
 
-  dashboard.style.display = 'block';
-  charts.forEach(c => c.destroy());
-  charts = [];
+  <section>
+    <h4>Simulate Events</h4>
+    <div class="eventList">
+      <button class="eventBtn" data-event="supernova"><b>Supernova</b><span>Blow up the biggest star — watch for the remnant</span></button>
+      <button class="eventBtn" data-event="flare"><b>Solar Flare</b><span>A tantrum from your star — orbits get disturbed</span></button>
+      <button class="eventBtn" data-event="shower"><b>Asteroid Shower</b><span>24 rocks inbound</span></button>
+      <button class="eventBtn" data-event="gamma"><b>Gamma-Ray Burst</b><span>Relativistic beam from the largest mass</span></button>
+      <button class="eventBtn" data-event="rogue"><b>Rogue Star</b><span>Launch a blue giant through the system</span></button>
+      <button class="eventBtn" data-event="bang"><b>Big Bang</b><span>Rewind to the beginning of everything</span></button>
+    </div>
+  </section>
 
-  // Stat cards
-  const statRow = document.getElementById('statRow');
-  statRow.innerHTML = '';
-  addStat(statRow, rows.length, 'Rows');
-  addStat(statRow, fields.length, 'Columns');
-  addStat(statRow, numericCols.length, 'Numeric fields');
-  addStat(statRow, categoricalCols.length, 'Categorical fields');
+  <section>
+    <h4>Physics Lab</h4>
+    <div class="statGrid">
+      <div><span>Kinetic energy</span><b id="stKE">0</b></div>
+      <div><span>Potential energy</span><b id="stPE">0</b></div>
+      <div><span>Total energy</span><b id="stE">0</b></div>
+      <div><span>Bodies</span><b id="stBodies">0</b></div>
+    </div>
+    <div class="miniLabel">Event log</div>
+    <div id="eventLog"></div>
+    <button class="resetSave subtleBtn">Reset all progress &amp; score</button>
+  </section>
+</aside>
 
-  const palette = ['#E8A33D','#4FAE7C','#5B8DEF','#C96AE8','#E86A6A','#6AD4E8'];
+<!-- ===== Inspector ===== -->
+<div id="inspector" class="glass hidden">
+  <div class="inspHead">
+    <span id="inspDot"></span>
+    <div><h4 id="inspName">—</h4><span id="inspType">—</span></div>
+    <button id="inspClose" aria-label="Close inspector">×</button>
+  </div>
+  <div class="inspGrid">
+    <div><span>Mass</span><b id="inspMass">—</b></div>
+    <div><span>Speed</span><b id="inspSpeed">—</b></div>
+    <div><span>Orbits</span><b id="inspCentral">—</b></div>
+    <div><span>Distance</span><b id="inspDist">—</b></div>
+    <div><span>Orbit state</span><b id="inspOrbit">—</b></div>
+  </div>
+  <div class="inspBtns">
+    <button id="inspFollow">◎ Follow</button>
+    <button id="inspPin">Pin in place</button>
+    <button id="inspDel" class="dangerBtn">✕ Remove</button>
+  </div>
+</div>
 
-  // Bar chart: first categorical vs first numeric (avg per category)
-  const catCol = categoricalCols[0];
-  const numCol = numericCols[0];
-  if (catCol && numCol){
-    const groups = {};
-    rows.forEach(r => {
-      const key = r[catCol] ?? 'Unknown';
-      if (!groups[key]) groups[key] = [];
-      if (typeof r[numCol] === 'number') groups[key].push(r[numCol]);
-    });
-    const labels = Object.keys(groups).slice(0, 12);
-    const data = labels.map(k => {
-      const arr = groups[k];
-      return arr.length ? arr.reduce((a,b)=>a+b,0)/arr.length : 0;
-    });
-    document.getElementById('barTitle').textContent = `Avg ${numCol} by ${catCol}`;
-    charts.push(new Chart(document.getElementById('barChart'), {
-      type: 'bar',
-      data: { labels, datasets: [{ label: `Avg ${numCol}`, data, backgroundColor: '#E8A33D' }] },
-      options: baseOptions()
-    }));
-  } else {
-    document.getElementById('barTitle').textContent = 'Category breakdown (no categorical column found)';
-  }
+<!-- ===== Bottom HUD ===== -->
+<div id="hud" class="glass">
+  <button id="pauseBtn" class="hudBtn" title="Pause / resume (Space)">❚❚</button>
+  <div class="speedWrap">
+    <span>Speed</span>
+    <input type="range" id="speedSlider" min="0" max="9" step="1" value="4">
+    <b id="speedVal">×1.0</b>
+  </div>
+  <button id="fitBtn" class="hudBtn" title="Fit whole universe (0)">⛶</button>
+  <button id="followBtn" class="hudBtn" title="Follow centre of mass (F)">◎</button>
+  <button id="clearTrailBtn" class="hudBtn" title="Clear trails (C)">〜</button>
+  <div class="hudStats"><span id="hudBodies">0 bodies</span><span class="dot">·</span><span id="hudTime">T+ 00:00</span><span class="dot">·</span><span id="hudFps">60 fps</span></div>
+</div>
 
-  // Pie chart: distribution of first categorical column
-  if (catCol){
-    const counts = {};
-    rows.forEach(r => {
-      const key = r[catCol] ?? 'Unknown';
-      counts[key] = (counts[key] || 0) + 1;
-    });
-    const labels = Object.keys(counts).slice(0, 8);
-    const data = labels.map(k => counts[k]);
-    document.getElementById('pieTitle').textContent = `${catCol} distribution`;
-    charts.push(new Chart(document.getElementById('pieChart'), {
-      type: 'doughnut',
-      data: { labels, datasets: [{ data, backgroundColor: palette }] },
-      options: { responsive: true, plugins: { legend: { position: 'bottom', labels: { color: '#7C889E', font: { size: 11 } } } } }
-    }));
-  } else {
-    document.getElementById('pieTitle').textContent = 'Distribution (no categorical column found)';
-  }
+<div id="hintBar">Drag on empty space to launch a planet — the cyan line previews its orbit.</div>
+<div id="pausedChip" class="hidden">PAUSED</div>
+<div id="toasts"></div>
 
-  // Line chart: first numeric column across row order
-  if (numCol){
-    const data = rows.map(r => typeof r[numCol] === 'number' ? r[numCol] : null);
-    document.getElementById('lineTitle').textContent = `${numCol} across rows`;
-    charts.push(new Chart(document.getElementById('lineChart'), {
-      type: 'line',
-      data: {
-        labels: rows.map((_, i) => i + 1),
-        datasets: [{ label: numCol, data, borderColor: '#5B8DEF', backgroundColor: 'rgba(91,141,239,0.15)', fill: true, tension: 0.25, pointRadius: 0 }]
-      },
-      options: baseOptions()
-    }));
-  } else {
-    document.getElementById('lineTitle').textContent = 'Trend (no numeric column found)';
-  }
+<!-- ===== Help modal ===== -->
+<div id="helpModal" class="hidden">
+  <div class="helpCard glass">
+    <div class="helpHead"><h2>How to play</h2><button id="helpClose">×</button></div>
+    <div class="helpBody">
+      <p><b>EVENT HORIZON</b> is a real Newtonian gravity simulator. Every planet, star and black hole pulls on every other with <span class="mono">F = G·m₁m₂/r²</span>, collisions conserve momentum, and mass you feed a black hole makes it grow. There is no script — the universe does what physics says.</p>
+      <h5>Placing bodies</h5>
+      <ul>
+        <li>Pick a tool on the left (or keys <kbd>1</kbd>–<kbd>5</kbd>), then <b>drag on space and release</b> to launch a body with that velocity. The preview line simulates its future path live.</li>
+        <li>Hold <kbd>Shift</kbd> while dragging (or enable <i>Auto-orbit</i>) to instantly place a body in a perfect circular orbit around the nearest star.</li>
+        <li>With the <b>Move</b> tool you can <b>grab and throw</b> any body — fling a planet into a black hole, or nudge a star.</li>
+        <li>Click a body with Move to inspect it: mass, speed, orbital energy and whether it is gravitationally <i>bound</i> or <i>escaping</i>.</li>
+      </ul>
+      <h5>Camera &amp; touch</h5>
+      <ul>
+        <li>Drag with <kbd>Space</kbd> held (or the Move tool on empty space) to pan. Scroll / pinch to zoom. Double-tap to fit the universe.</li>
+        <li>On touch screens: one finger acts like the mouse, two fingers pan &amp; pinch-zoom.</li>
+      </ul>
+      <h5>Keyboard</h5>
+      <div class="kbdGrid">
+        <span><kbd>Space</kbd> pause</span><span><kbd>1</kbd>–<kbd>5</kbd> tools</span>
+        <span><kbd>+</kbd>/<kbd>−</kbd> time speed</span><span><kbd>F</kbd> follow</span>
+        <span><kbd>C</kbd> clear trails</span><span><kbd>0</kbd> fit view</span>
+        <span><kbd>R</kbd> restart universe</span><span><kbd>M</kbd> sound</span>
+        <span><kbd>Tab</kbd> cycle bodies</span><span><kbd>Del</kbd> remove selected</span>
+        <span><kbd>Arrows</kbd> pan camera</span><span><kbd>H</kbd> this help</span>
+      </div>
+      <h5>Challenge mode</h5>
+      <p>Eight missions take you from your <b>First Orbit</b> to growing a black hole to twice its mass. Score is saved between visits. In the Sandbox you score points for orbits, mergers and supernovae just for experimenting.</p>
+      <h5>Real physics hiding inside</h5>
+      <ul>
+        <li>Stars that collide can go <b>supernova</b> and leave a neutron star — or, if massive enough, a black hole. Overfeed a neutron star and it collapses.</li>
+        <li>Black holes capture anything crossing their event horizon and spin up an accretion disk from your debris. Their jets fire when fed.</li>
+        <li>Watch the <b>Physics Lab</b>: total energy (kinetic + potential) should stay almost constant — if orbits decay, your system is unstable.</li>
+      </ul>
+      <button class="resetSave subtleBtn">Reset all progress &amp; score</button>
+    </div>
+  </div>
+</div>
 
-  // Summary table for numeric columns
-  const table = document.getElementById('summaryTable');
-  if (numericCols.length){
-    let html = '<tr><th>Column</th><th>Min</th><th>Max</th><th>Avg</th></tr>';
-    numericCols.forEach(col => {
-      const vals = rows.map(r => r[col]).filter(v => typeof v === 'number' && !isNaN(v));
-      const min = Math.min(...vals).toFixed(2);
-      const max = Math.max(...vals).toFixed(2);
-      const avg = (vals.reduce((a,b)=>a+b,0) / vals.length).toFixed(2);
-      html += `<tr><td>${col}</td><td>${min}</td><td>${max}</td><td>${avg}</td></tr>`;
-    });
-    table.innerHTML = html;
-  } else {
-    table.innerHTML = '<tr><td>No numeric columns detected.</td></tr>';
-  }
-}
-
-function addStat(container, value, label){
-  const div = document.createElement('div');
-  div.className = 'stat';
-  div.innerHTML = `<div class="num">${value}</div><div class="label">${label}</div>`;
-  container.appendChild(div);
-}
-
-function baseOptions(){
-  return {
-    responsive: true,
-    plugins: { legend: { display: false } },
-    scales: {
-      x: { ticks: { color: '#7C889E', font: { size: 10 } }, grid: { color: '#1E2C46' } },
-      y: { ticks: { color: '#7C889E', font: { size: 10 } }, grid: { color: '#1E2C46' } }
-    }
-  };
-}
-</script>
+<script src="game.js"></script>
 </body>
 </html>
